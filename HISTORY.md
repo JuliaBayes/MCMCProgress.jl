@@ -1,3 +1,7 @@
+# 0.2.1
+
+Remove flickering in TermBackend when the terminal window is resized.
+
 # 0.2.0
 
 ## Breaking changes
