@@ -416,6 +416,56 @@ end
     @test stopped
 end
 
+@testset "bars are laid out again after the terminal is resized" begin
+    saved_width, saved_height = Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[]
+    try
+        Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[] = 100, 40
+        rs0 = run_snapshot(2)
+        handle = quietly() do
+            setup(MCMCProgress.TermBackend(), rs0)
+        end
+        warmup = PhaseSnapshot(UInt(1), "Warmup", Determinate(100), 30, UInt64(0), nothing)
+        snapshot = RunSnapshot(
+            rs0.label,
+            (ChainSnapshot(1, (warmup,), nothing), ChainSnapshot(2, (), nothing)),
+        )
+        quietly() do
+            phase_opened(handle, 1, warmup)
+            refresh(handle, snapshot)
+        end
+        startime = handle.jobs[1].startime
+        @test handle.pbar.width == 88
+        @test handle.pbar.renderstatus.scrollline == 40 - 3
+
+        Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[] = 50, 20
+        drawn = loudly() do
+            refresh(handle, snapshot)
+        end
+        @test handle.pbar.width == 45
+        @test all(job -> job.width == 45, handle.pbar.jobs)
+        @test handle.pbar.renderstatus.scrollline == 20 - 3
+        @test occursin("\e[1;17r", drawn)
+        # Every drawn line fits the narrower terminal, so none wraps.
+        # `cleantext` leaves cursor movement codes in, so remove those too.
+        lines = split(replace(Term.cleantext(drawn), r"\e\[[0-9;]*[A-Za-z]" => ""), '\n')
+        @test all(line -> textwidth(line) <= 50, lines)
+        # Resizing keeps the phase's time-remaining clock.
+        @test handle.jobs[1].startime == startime
+        @test handle.jobs[1].i == 30
+
+        # A refresh with no resize leaves the scroll region alone.
+        drawn = loudly() do
+            refresh(handle, snapshot)
+        end
+        @test !occursin(r"\e\[1;\d+r", drawn)
+        quietly() do
+            teardown(handle, snapshot)
+        end
+    finally
+        Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[] = saved_width, saved_height
+    end
+end
+
 @testset "backend_package names the Term extension" begin
     @test MCMCProgress.backend_package(MCMCProgress.TermBackend()) == "Term"
 end
