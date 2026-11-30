@@ -462,7 +462,8 @@ end
             teardown(handle, snapshot)
         end
     finally
-        Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[] = saved_width, saved_height
+        Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[] =
+            saved_width, saved_height
     end
 end
 
