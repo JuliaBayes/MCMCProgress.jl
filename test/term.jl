@@ -1,5 +1,5 @@
-# Term's `start!`, `stop!` and `addjob!` write to `stdout` and take no `IO`, so
-# calls into the extension are wrapped in `quietly`.
+# The extension writes to `stdout`, as Term's `addjob!` does, so calls into it
+# are wrapped in `quietly`.
 quietly(f) = redirect_stdout(f, devnull)
 
 const TERM_RENDER_ERROR = ErrorException("column render failed")
@@ -414,6 +414,67 @@ end
     end
     @test caught === TERM_RENDER_ERROR
     @test stopped
+end
+
+# The text of each line drawn. Lines are placed by moving the cursor to a row,
+# and Term's `cleantext` leaves cursor movement codes in, so remove those too.
+function plain_lines(drawn)
+    text = replace(Term.cleantext(drawn), r"\e\[\d+;1H" => "\n")
+    return split(replace(text, r"\e(\[[0-9;?]*[A-Za-z]|[78])" => ""), '\n')
+end
+
+@testset "bars are laid out again after the terminal is resized" begin
+    saved_width, saved_height = Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[]
+    try
+        Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[] = 100, 40
+        rs0 = run_snapshot(2)
+        handle = nothing
+        drawn = loudly() do
+            handle = setup(MCMCProgress.TermBackend(), rs0)
+        end
+        # Three rows at the bottom: the title and two chains.
+        @test handle.top == 38
+        @test occursin("\e[1;37r", drawn)
+
+        warmup = PhaseSnapshot(UInt(1), "Warmup", Determinate(100), 30, UInt64(0), nothing)
+        snapshot = RunSnapshot(
+            rs0.label,
+            (ChainSnapshot(1, (warmup,), nothing), ChainSnapshot(2, (), nothing)),
+        )
+        drawn = loudly() do
+            phase_opened(handle, 1, warmup)
+            refresh(handle, snapshot)
+        end
+        startime = handle.jobs[1].startime
+        @test handle.pbar.width == 88
+        @test occursin("\e[38;1H", drawn)
+        # No resize, so the scroll region is left alone.
+        @test !occursin(r"\e\[1;\d+r", drawn)
+
+        Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[] = 50, 20
+        drawn = loudly() do
+            refresh(handle, snapshot)
+        end
+        @test handle.top == 18
+        @test handle.pbar.width == 45
+        @test all(job -> job.width == 45, handle.pbar.jobs)
+        @test occursin("\e[1;17r", drawn)
+        # Every drawn line fits the narrower terminal, so none wraps.
+        @test all(line -> textwidth(line) <= 50, plain_lines(drawn))
+        # Resizing keeps the phase's time-remaining clock and position.
+        @test handle.jobs[1].startime == startime
+        @test handle.jobs[1].i == 30
+
+        drawn = loudly() do
+            teardown(handle, snapshot)
+        end
+        # The whole screen scrolls again, and the cursor is shown again.
+        @test occursin("\e[r", drawn)
+        @test endswith(drawn, "\e[?25h")
+    finally
+        Term.ACTIVE_CONSOLE_WIDTH[], Term.ACTIVE_CONSOLE_HEIGHT[] =
+            saved_width, saved_height
+    end
 end
 
 @testset "backend_package names the Term extension" begin
