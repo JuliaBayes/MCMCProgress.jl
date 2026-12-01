@@ -5,6 +5,8 @@ using MCMCProgress: setup, phase_opened, phase_closed, refresh, teardown, set_ba
 using Test
 using ProgressLogging: ProgressLogging
 using Logging: Logging
+using LoggingExtras: LoggingExtras
+using TerminalLoggers: TerminalLoggers
 using Term: Term
 using Dates: Dates
 

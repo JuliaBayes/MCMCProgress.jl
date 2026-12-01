@@ -15,6 +15,7 @@ MCMCProgress.jl also features several backends to render those reports in differ
 - `ProgressLoggingBackend` uses [ProgressLogging.jl](https://github.com/JuliaLogging/ProgressLogging.jl). It is better tested across different platforms than `TermBackend` but not quite as fancy.
 
 To use `TermBackend` or `ProgressLoggingBackend`, you will have to load Term.jl or ProgressLogging.jl, respectively.
+Loading TerminalLoggers.jl and LoggingExtras.jl as well shows `ProgressLoggingBackend`'s bars in a terminal, where the default logger would ignore them.
 
 ## Example gallery
 

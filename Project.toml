@@ -10,28 +10,35 @@ Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 UUIDs = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 
 [weakdeps]
+LoggingExtras = "e6f89c97-d47a-5376-807f-9c37f3926c36"
 ProgressLogging = "33c8b6b6-d38a-422a-b730-caa89a2f386c"
 Term = "22787eb5-b846-44ae-b979-8e399b8463ab"
+TerminalLoggers = "5d786b92-1e48-4d6f-9151-6b4477ca9bed"
 
 [extensions]
 MCMCProgressProgressLoggingExt = "ProgressLogging"
+MCMCProgressProgressLoggingTerminalLoggersExt = ["ProgressLogging", "TerminalLoggers", "LoggingExtras"]
 MCMCProgressTermExt = "Term"
 
 [compat]
 Dates = "1"
 DocStringExtensions = "0.9.5, 0.10"
 Logging = "1"
+LoggingExtras = "1"
 Printf = "1"
 ProgressLogging = "0.1.6"
 Term = "2.2.0"
+TerminalLoggers = "0.1"
 UUIDs = "1"
 julia = "1.10.10"
 
 [extras]
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+LoggingExtras = "e6f89c97-d47a-5376-807f-9c37f3926c36"
 ProgressLogging = "33c8b6b6-d38a-422a-b730-caa89a2f386c"
 Term = "22787eb5-b846-44ae-b979-8e399b8463ab"
+TerminalLoggers = "5d786b92-1e48-4d6f-9151-6b4477ca9bed"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Dates", "ProgressLogging", "Term", "Test"]
+test = ["Dates", "LoggingExtras", "ProgressLogging", "Term", "TerminalLoggers", "Test"]

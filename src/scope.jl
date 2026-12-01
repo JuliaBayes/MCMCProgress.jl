@@ -164,11 +164,17 @@ progress(f; label::AbstractString, nchains::Integer, backend=default_backend()) 
 
 # `progress` with an explicit refresh period.
 function display_run(f, label::AbstractString, nchains::Integer, backend, period::UInt64)
-    period > 0 ||
-        throw(ArgumentError("a refresh period must be positive, got $period nanoseconds"))
+    period > 0 || throw(ArgumentError("refresh period must be positive, got $period ns"))
+    backends = resolve_backend(backend)
+    return with_backend_logger(backends) do
+        display_resolved_run(f, label, nchains, backends, period)
+    end
+end
+
+function display_resolved_run(f, label, nchains, backends, period)
     run = RunProgress(label, nchains)
     # A failure in `setup` leaves nothing to finish off: there is no handle yet.
-    handle = setup(resolve_backend(backend), RunSnapshot(run))
+    handle = setup(backends, RunSnapshot(run))
     announced = Announced(length(run.chains))
     stop = Threads.Atomic{Bool}(false)
     task = spawn_refresh(run, handle, announced, period, stop)

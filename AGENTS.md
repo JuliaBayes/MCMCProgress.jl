@@ -8,6 +8,7 @@
     edit the `Project.toml` manually as you will often insert the wrong UUID!
 
   - A backend supplied by an extension needs its package loaded first: `using Term` for `TermBackend`, `using ProgressLogging` for `ProgressLoggingBackend`.
+    Loading TerminalLoggers and LoggingExtras as well loads `MCMCProgressProgressLoggingTerminalLoggersExt`, which implements `with_backend_logger` for `ProgressLoggingBackend`.
 
   - When running `progress` outside the gallery, **always** pass `backend=PlainTextBackend(IOBuffer())` or `backend=MCMCProgress.RecordingBackend()`, so the display does not write to the REPL.
 

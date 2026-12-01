@@ -9,7 +9,15 @@ Logging.min_enabled_level(::RejectProgressOpen) = ProgressLogging.ProgressLevel
 Logging.shouldlog(::RejectProgressOpen, args...) = true
 Logging.catch_exceptions(::RejectProgressOpen) = false
 function Logging.handle_message(
-    logger::RejectProgressOpen, level, message, mod, group, id, file, line; kwargs...,
+    logger::RejectProgressOpen,
+    level,
+    message,
+    mod,
+    group,
+    id,
+    file,
+    line;
+    kwargs...,
 )
     logger.id[] = id
     error("progress logger rejected the opening record")
@@ -63,6 +71,32 @@ end
     @test Logging.global_logger() === before
 end
 
+logger_inside_run(backend) = MCMCProgress.display_run(
+    run -> Logging.current_logger(),
+    "Sampling mymodel",
+    1,
+    backend,
+    MCMCProgress.REFRESH_PERIOD,
+)
+
+@testset "a logger that ignores progress records gets a TerminalLogger beside it" begin
+    console_logger = Logging.ConsoleLogger(IOBuffer())
+    backends = (PlainTextBackend(IOBuffer()), MCMCProgress.ProgressLoggingBackend())
+    run_logger = Logging.with_logger(() -> logger_inside_run(backends), console_logger)
+    @test run_logger isa LoggingExtras.TeeLogger
+    @test run_logger.loggers[1].logger isa TerminalLoggers.TerminalLogger
+    @test run_logger.loggers[2].logger === console_logger
+end
+
+@testset "a logger that accepts progress records is left in place" begin
+    progress_logger = Test.TestLogger(; min_level=ProgressLogging.ProgressLevel)
+    run_logger = Logging.with_logger(
+        () -> logger_inside_run(MCMCProgress.ProgressLoggingBackend()),
+        progress_logger,
+    )
+    @test run_logger === progress_logger
+end
+
 @testset "backend_package names the ProgressLogging extension" begin
     @test MCMCProgress.backend_package(MCMCProgress.ProgressLoggingBackend()) ==
           "ProgressLogging"
@@ -72,10 +106,7 @@ end
     backend = MCMCProgress.ProgressLoggingBackend()
     rs0 = RunSnapshot(
         "Sampling mymodel",
-        (
-            ChainSnapshot(1, (), nothing),
-            ChainSnapshot(2, (), nothing),
-        ),
+        (ChainSnapshot(1, (), nothing), ChainSnapshot(2, (), nothing)),
     )
     handle = setup(backend, rs0)
     p = PhaseSnapshot(UInt(1), "Warmup", Determinate(4), 0, UInt64(0), nothing)
@@ -100,8 +131,7 @@ end
             refresh(handle, snapshot(determinate(position)))
         end
     end
-    @test [log.kwargs[:progress] for log in logs] ==
-          [0.0, 0.005, 0.01, 0.015, 0.5, 0.999, 1.0, 0.999]
+    @test [log.kwargs[:progress] for log in logs] == [0.0, 0.005, 0.01, 0.015, 0.5, 0.999, 1.0, 0.999]
 
     count_open = PhaseSnapshot(UInt(2), "Adapting", Counting(), 0, UInt64(0), nothing)
     binary_open =
@@ -130,8 +160,7 @@ end
         phase_opened(handle, 1, p_open)
         phase_closed(handle, 1, p_closed)
     end
-    @test [(log.id, log.kwargs[:progress]) for log in logs] ==
-          [(logger.id[], nothing), (logger.id[], "done")]
+    @test [(log.id, log.kwargs[:progress]) for log in logs] == [(logger.id[], nothing), (logger.id[], "done")]
 end
 
 @testset "a fresh UUID per phase, distinct even when two phases share a name" begin
@@ -182,13 +211,17 @@ end
 @testset "sibling callback failures leave logging records balanced" begin
     for (callback, persistent) in ((:opened, false), (:closed, false), (:opened, true))
         @testset "$callback, persistent=$persistent" begin
-            failing = PhaseCallbackFailure(callback, persistent, Threads.Atomic{Bool}(false))
+            failing =
+                PhaseCallbackFailure(callback, persistent, Threads.Atomic{Bool}(false))
             observer = MCMCProgress.RecordingBackend()
             caught = nothing
             logs, _ = capture_progress_logs() do
                 try
-                    progress(; label="test", nchains=1,
-                             backend=(MCMCProgress.ProgressLoggingBackend(), failing, observer)) do run
+                    progress(;
+                        label="test",
+                        nchains=1,
+                        backend=(MCMCProgress.ProgressLoggingBackend(), failing, observer),
+                    ) do run
                         p = open_phase!(chain_at(run, 1), "phase", Binary())
                         close_phase!(p)
                         timedwait(() -> failing.seen[], 10.0) === :ok ||
