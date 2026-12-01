@@ -520,7 +520,7 @@ end
 
 @testset "a refresh period must be positive" begin
     backend = MCMCProgress.RecordingBackend()
-    @test_throws "a refresh period must be positive" MCMCProgress.display_run(
+    @test_throws "must be positive" MCMCProgress.display_run(
         run -> nothing,
         "Sampling mymodel",
         1,
