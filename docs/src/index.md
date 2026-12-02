@@ -15,5 +15,5 @@ You can pick between the backends listed above with the `backend` keyword.
 - Set `backend=()` to run without a display. The sampler can still report progress.
 - Use a tuple to display progress in several ways at once. For example, `backend=(PlainTextBackend(), ProgressLoggingBackend())` prints plain text and sends progress logs.
 
-For `TermBackend()` and `ProgressLoggingBackend()`, you need to load `Term` and `ProgressLogging` first, respectively.
-To display progress in a terminal window with `ProgressLoggingBackend()`, you also need to load `TerminalLoggers` and `LoggingExtras`.
+For `TermBackend()`, you need to load `Term` first.
+For `ProgressLoggingBackend()`, you need to load `ProgressLogging` and `TerminalLoggers` first.

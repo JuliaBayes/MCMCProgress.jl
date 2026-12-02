@@ -150,17 +150,6 @@ passed, progress recording is skipped.
 resolve_backend(backend::AbstractBackend) = resolve_backend((backend,))
 resolve_backend(backends::BackendTuple) = _check_backend_loaded(backends)
 
-"""
-    with_backend_logger(f, backend)
-
-Call `f()` with the logger required by `backend`.
-"""
-with_backend_logger(f, ::AbstractBackend) = f()
-with_backend_logger(f, backends::BackendTuple) =
-    isempty(backends) ? f() : with_backend_logger(first(backends)) do
-        with_backend_logger(f, Base.tail(backends))
-    end
-
 # Keep custom backends' tuple-valued handles separate from composed handles.
 struct BackendHandles{T<:Tuple}
     handles::T

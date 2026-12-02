@@ -71,35 +71,26 @@ end
     @test Logging.global_logger() === before
 end
 
-logger_inside_run(backend) = MCMCProgress.display_run(
-    run -> Logging.current_logger(),
-    "Sampling mymodel",
-    1,
-    backend,
-    MCMCProgress.REFRESH_PERIOD,
-)
-
-@testset "a logger that ignores progress records gets a TerminalLogger beside it" begin
-    console_logger = Logging.ConsoleLogger(IOBuffer())
-    backends = (PlainTextBackend(IOBuffer()), MCMCProgress.ProgressLoggingBackend())
-    run_logger = Logging.with_logger(() -> logger_inside_run(backends), console_logger)
-    @test run_logger isa LoggingExtras.TeeLogger
-    @test run_logger.loggers[1].logger isa TerminalLoggers.TerminalLogger
-    @test run_logger.loggers[2].logger === console_logger
-end
-
-@testset "a logger that accepts progress records is left in place" begin
-    progress_logger = Test.TestLogger(; min_level=ProgressLogging.ProgressLevel)
-    run_logger = Logging.with_logger(
-        () -> logger_inside_run(MCMCProgress.ProgressLoggingBackend()),
-        progress_logger,
+@testset "progress records go to a TerminalLogger when the current logger ignores them" begin
+    ext = Base.get_extension(MCMCProgress, :MCMCProgressProgressLoggingExt)
+    terminal_output = IOBuffer()
+    console_output = IOBuffer()
+    handle = ext.ProgressLoggingHandle(
+        1,
+        Dict{UInt,ext.LoggedPhase}(),
+        TerminalLoggers.TerminalLogger(terminal_output),
     )
-    @test run_logger === progress_logger
+    p = PhaseSnapshot(UInt(1), "Warmup", Determinate(4), 2, UInt64(0), nothing)
+    Logging.with_logger(Logging.ConsoleLogger(console_output)) do
+        phase_opened(handle, 1, p)
+    end
+    @test occursin("Warmup", String(take!(terminal_output)))
+    @test isempty(take!(console_output))
 end
 
-@testset "backend_package names the ProgressLogging extension" begin
+@testset "backend_package names the ProgressLogging extension's packages" begin
     @test MCMCProgress.backend_package(MCMCProgress.ProgressLoggingBackend()) ==
-          "ProgressLogging"
+          "ProgressLogging, TerminalLoggers"
 end
 
 @testset "a record's name carries the chain index, total and phase name" begin
