@@ -65,7 +65,8 @@ end
 
 _copy_diagnostics(rows::Tuple{Vararg{NamedTuple}}) = rows
 _copy_diagnostics(rows::AbstractVector{<:NamedTuple}) = collect(rows)
-_copy_diagnostics(rows::AbstractVector) = map(row -> row::NamedTuple, collect(rows))
+_copy_diagnostics(rows::AbstractVector) =
+    NamedTuple[rows[i]::NamedTuple for i in firstindex(rows):lastindex(rows)]
 
 _chain_diagnostics(snapshot::RunSnapshot{Nothing}, index) = nothing
 _chain_diagnostics(snapshot::RunSnapshot, index) = snapshot.diagnostics[index]

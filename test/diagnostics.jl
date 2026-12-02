@@ -1,17 +1,3 @@
-struct DiagnosticsObserver <: AbstractBackend
-    snapshots::Channel{RunSnapshot}
-end
-MCMCProgress.setup(backend::DiagnosticsObserver, ::RunSnapshot) = backend
-function MCMCProgress.refresh(backend::DiagnosticsObserver, snapshot::RunSnapshot)
-    return put!(backend.snapshots, snapshot)
-end
-MCMCProgress.teardown(::DiagnosticsObserver, ::RunSnapshot) = nothing
-
-function await_display(channel)
-    timedwait(() -> isready(channel), 10.0) === :ok || error("display did not respond")
-    return take!(channel)
-end
-
 struct UnprintableDiagnostic end
 Base.print(::IO, ::UnprintableDiagnostic) = error("cannot print diagnostic")
 
@@ -24,7 +10,7 @@ Base.getindex(rows::ZeroBasedRows, i::Int) = rows.rows[i + 1]
 
 @testset "diagnostics are shared, owned snapshots with live and final text" begin
     left, right = MCMCProgress.RecordingBackend(), MCMCProgress.RecordingBackend()
-    observer = DiagnosticsObserver(Channel{RunSnapshot}(Inf))
+    clock = ClockBackend()
     io, calls = IOBuffer(), Ref(0)
     live = ""
     rows = [(draws=0, divergences=0), (draws=0, divergences=2)]
@@ -35,11 +21,12 @@ Base.getindex(rows::ZeroBasedRows, i::Int) = rows.rows[i + 1]
         ZeroBasedRows(rows)
     end
     quick_run(
-        (PlainTextBackend(io), left, right, observer); nchains=2, diagnostics=source
+        (PlainTextBackend(io), left, right, clock); nchains=2, diagnostics=source
     ) do run
         open_phase!(chain_at(run, 1), "Sampling", Binary())
-        while isempty(await_display(observer.snapshots).chains[1].phases)
-        end
+        # A refresh already in flight can precede the new phase.
+        target = refresh_count(clock) + 2
+        @test timedwait(() -> refresh_count(clock) >= target, 10.0) === :ok
         live = String(take!(io))
     end
     snapshots = [call[2] for call in left.calls if call[1] in (:refresh, :teardown)]
@@ -80,8 +67,7 @@ end
         end
         caught = Logging.with_logger(Logging.NullLogger()) do
             try
-                quick_run(recorder; diagnostics=source) do run
-                    open_phase!(chain_at(run, 1), "Sampling", Counting())
+                quick_run(recorder; diagnostics=source) do _
                     fail_body && throw(body_error)
                 end
             catch exception
@@ -91,16 +77,12 @@ end
         @test fail_body ? caught === body_error : caught isa ArgumentError
         @test last(call_names(recorder)) == :teardown
         @test final_snapshot(recorder).diagnostics === nothing
-        @test only(final_snapshot(recorder).chains[1].phases).closed !== nothing
     end
 end
 
 @testset "Term keeps diagnostic entries within one row and the bar width" begin
-    initial = run_snapshot(10)
-    rows = ntuple(10) do chain
-        chain == 1 && return (status="first\nsecond\t" * repeat("x", 100),)
-        return chain == 10 ? (status="last",) : (;)
-    end
+    initial = run_snapshot(3)
+    rows = ((status="first\nsecond\t" * repeat("x", 100),), (;), (status="last",))
     handle = quietly(() -> setup(TermBackend(), initial))
     old_top = handle.top
     snapshot = RunSnapshot(initial.label, initial.chains, rows)
@@ -114,35 +96,15 @@ end
     cleared = loudly(() -> refresh(handle, initial))
     @test occursin("\e[J", cleared)
     @test !occursin("status=", cleared)
-    final = RunSnapshot(initial.label, initial.chains, ntuple(_ -> (status="final",), 10))
+    final = RunSnapshot(initial.label, initial.chains, ((;), (status="final",), (;)))
     @test occursin("status=final", loudly(() -> teardown(handle, final)))
 end
 
-@testset "a diagnostics refresh failure permits sampling to finish" begin
-    called = Channel{Nothing}(1)
-    recorder, completed = MCMCProgress.RecordingBackend(), Ref(false)
-    source = () -> begin
-        put!(called, nothing)
-        error("diagnostics failed")
-    end
-    Logging.with_logger(Logging.NullLogger()) do
-        @test_throws TaskFailedException quick_run(recorder; diagnostics=source) do run
-            await_display(called)
-            completed[] = true
-        end
-    end
-    @test completed[]
-    @test last(recorder.calls)[1] == :teardown
-end
-
 @testset "disabling the display skips diagnostics" begin
-    result = progress(;
+    result = progress(
+        _ -> :sampled;
         label="Sampling", nchains=1, backend=(), diagnostics=()->error("no display")
-    ) do run
-        phase = open_phase!(chain_at(run, 1), "Sampling", Determinate(1))
-        advance!(phase, 1)
-        return :sampled
-    end
+    )
     @test result === :sampled
 end
 

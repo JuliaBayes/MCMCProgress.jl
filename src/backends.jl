@@ -179,7 +179,7 @@ function _setup_backends(backends::BackendTuple, snapshot::RunSnapshot)
 end
 
 phase_opened(group::BackendHandles, i::Integer, phase::PhaseSnapshot) =
-    foreach(handle -> phase_opened(handle, i, phase), group.handles)
+    _phase_opened(group, i, phase, nothing)
 _phase_opened(group::BackendHandles, i, phase, diagnostics) =
     foreach(handle -> _phase_opened(handle, i, phase, diagnostics), group.handles)
 phase_closed(group::BackendHandles, i::Integer, phase::PhaseSnapshot) =

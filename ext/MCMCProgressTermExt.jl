@@ -268,10 +268,9 @@ function _diagnostic_lines(snapshot::RunSnapshot)
     nchains = length(snapshot.chains)
     lines = String[]
     for chain in snapshot.chains
-        text = MCMCProgress._diagnostics_text(
-            MCMCProgress._chain_diagnostics(snapshot, chain.index)
-        )
-        isempty(text) && continue
+        row = snapshot.diagnostics[chain.index]
+        isempty(row) && continue
+        text = MCMCProgress._diagnostics_text(row)
         push!(lines, "$(_description(chain.index, nchains)): $text")
     end
     return lines
