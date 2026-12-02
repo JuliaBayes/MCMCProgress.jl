@@ -25,14 +25,14 @@ Get the progress object for the `i`-th chain in `run`.
 chain_at(run::RunProgress, index::Integer) = run.chains[index]
 
 """
-    num_chains(run::Run) -> Int
+    num_chains(run::RunProgress) -> Int
 
 The number of chains in `run`.
 """
 num_chains(run::RunProgress) = length(run.chains)
 
 """
-    chains(run::Run) -> Vector{ChainProgress}
+    chains(run::RunProgress) -> Tuple{Vararg{ChainProgress}}
 
 All the progress items for the chains in `run`.
 """
@@ -43,7 +43,8 @@ chains(run::RunProgress) = run.chains
 
 An immutable copy of a `RunProgress` at a given instant.
 
-`diagnostics` is `nothing` or an owned collection of per-chain named tuples.
+`diagnostics` is `nothing` or a tuple or vector with one named tuple per chain.
+MCMCProgress copies the vector before giving the snapshot to the backends.
 Backends must treat the snapshot and its diagnostic values as read-only.
 """
 struct RunSnapshot{D}

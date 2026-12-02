@@ -133,53 +133,24 @@ function spawn_refresh(
 end
 
 """
-    progress(f; label, nchains, backend=nothing, diagnostics=nothing)
+    progress(f; label, nchains, backend=default_backend(), diagnostics=nothing)
 
 Display the progress of a run of `nchains` chains called `label` while `f(run)`
 samples, and return whatever `f` returns.
 
-`f` is handed the run to report on: [`chain_at`](@ref) reaches one of its chains,
-and [`open_phase!`](@ref), [`advance!`](@ref) and [`close_phase!`](@ref) report
-that chain's progress. Chains may run on separate tasks, each reporting on its
-own.
+`backend` selects the backend to display the progress report. If it is omitted,
+the default set by `set_backend!` is used, or [`PlainTextBackend`](@ref) if none is set.
+Pass `()` to skip the display, and `backend=(a, b)` to use multiple displays.
 
-`backend` selects the display. If it is omitted, the default set by
-`set_backend!` is used, or [`PlainTextBackend`](@ref) if none is set.
-Pass `backend=(a, b)` to use multiple displays. Callbacks run in tuple order.
-Setup failure cleans up displays already started. Teardown attempts every display.
-Callback failures stop refresh for the group.
+`diagnostics` is an optional zero-argument function. It returns one named tuple
+per chain in a tuple or vector. Field names label the displayed values. An empty
+named tuple hides that chain's diagnostics. See [Live diagnostics](@ref live-diagnostics)
+for an example and guidance on collecting values safely.
+An empty backend tuple skips the diagnostics function as well as the display.
 
-A separate task refreshes the backend every `REFRESH_PERIOD`
-nanoseconds. Recording a position never waits for the display.
-
-`diagnostics` optionally supplies a zero-argument snapshot function. It returns
-one `NamedTuple` per chain in a tuple or vector; field names label the displayed
-values. The chain's diagnostics are not shown when its named tuple is empty.
-See [Live diagnostics](@ref live-diagnostics) for examples and guidance on
-collecting values safely, interpreting them, and handling callback failures.
-
-However `f` ends, any phase left open is closed, every chain still running is
-given an outcome, the refresh task stops, and the backend's `teardown`
-is called, which is where a terminal display restores the cursor. An exception
-from `f` is rethrown unchanged and ends the chains still running as `failed`, or
-as `interrupted` for an `InterruptException`.
-
-If the backend throws while refreshing, the error is logged at once and the
-display stops, but `f` keeps running; the failure is thrown again when `f`
-returns.
-
-`f` must wait for every task it spawns before returning, as `@sync` does below. A
-task still reporting after `progress` returns finds its phase closed, and its
-next [`advance!`](@ref) throws an error that nothing observes.
-
-Ctrl-C delivers an `InterruptException` to the main task. It reaches `f` only when
-`progress` is called from the main task, as it is at the REPL. It does not stop
-the tasks `f` spawned: when the interrupt leaves a `@sync` block, those tasks keep
-running, and the next report each one makes throws, which is what stops them.
-When the session has interactive threads, the refresh task runs on that pool,
-which includes the main thread, so an interrupt can occasionally reach the
-refresh task instead of `f`; it then appears as a display failure and `f` keeps
-running.
+`f` must wait for all tasks it starts before returning. Use `@sync`, as in the
+example below. Otherwise, workers can keep running after `progress` closes their
+phases.
 
 ```julia
 progress(; label="Sampling mymodel", nchains=4) do run
@@ -198,7 +169,7 @@ end
 ```
 """
 function progress(
-    f; label::AbstractString, nchains::Integer, backend=nothing, diagnostics=nothing
+    f; label::AbstractString, nchains::Integer, backend=default_backend(), diagnostics=nothing
 )
     return display_run(f, label, nchains, backend, REFRESH_PERIOD; diagnostics)
 end
@@ -210,8 +181,10 @@ function display_run(
     period > 0 ||
         throw(ArgumentError("a refresh period must be positive, got $period nanoseconds"))
     run = RunProgress(label, nchains)
+    backends = resolve_backend(backend)
+    isempty(backends) && (diagnostics = nothing)
     # A failure in `setup` leaves nothing to finish off: there is no handle yet.
-    handle = setup(resolve_backend(backend), RunSnapshot(run))
+    handle = setup(backends, RunSnapshot(run))
     announced = Announced(length(run.chains))
     stop = Threads.Atomic{Bool}(false)
     task = spawn_refresh(run, handle, announced, period, stop, diagnostics)

@@ -82,7 +82,7 @@ function _write_phase_line!(
         _elapsed_seconds(handle, phase),
     )
     text = _diagnostics_text(diagnostics)
-    println(handle.io, line, isempty(text) ? "" : " · $text")
+    println(handle.io, line, isempty(text) ? "" : " | $text")
     handle.last_written[chain_index] = (phase.id, _bucket(phase))
     return nothing
 end
@@ -142,7 +142,7 @@ function teardown(handle::PlainTextHandle, snapshot::RunSnapshot)
             )
         end
         text = _diagnostics_text(_chain_diagnostics(snapshot, chain.index))
-        println(handle.io, line, isempty(text) ? "" : " · $text")
+        println(handle.io, line, isempty(text) ? "" : " | $text")
     end
     return nothing
 end

@@ -1,4 +1,4 @@
-struct DiagnosticsObserver
+struct DiagnosticsObserver <: AbstractBackend
     snapshots::Channel{RunSnapshot}
 end
 MCMCProgress.setup(backend::DiagnosticsObserver, ::RunSnapshot) = backend
@@ -102,15 +102,20 @@ end
         return chain == 10 ? (status="last",) : (;)
     end
     handle = quietly(() -> setup(TermBackend(), initial))
+    old_top = handle.top
     snapshot = RunSnapshot(initial.label, initial.chains, rows)
     output = loudly(() -> refresh(handle, snapshot))
+    @test occursin("\e[$(old_top - 1);1H\n\n\e[$(old_top - 2);1H", output)
+    plain = plain_lines(output)
+    lines = filter(line -> occursin(": status=", line), plain)
+    @test length(lines) == 2
+    @test any(line -> occursin("first second ", line), lines)
+    @test all(line -> textwidth(line) <= handle.pbar.width, lines)
+    cleared = loudly(() -> refresh(handle, initial))
+    @test occursin("\e[J", cleared)
+    @test !occursin("status=", cleared)
     final = RunSnapshot(initial.label, initial.chains, ntuple(_ -> (status="final",), 10))
     @test occursin("status=final", loudly(() -> teardown(handle, final)))
-    plain = replace(output, r"\e\[[0-9;?]*[A-Za-z]"=>"")
-    lines = filter(line -> occursin(" : status=", line), split(plain, '\n'))
-    @test length(lines) == 2
-    @test occursin("first second ", plain)
-    @test all(line -> textwidth(line) <= handle.pbar.width, lines)
 end
 
 @testset "a diagnostics refresh failure permits sampling to finish" begin
@@ -128,6 +133,17 @@ end
     end
     @test completed[]
     @test last(recorder.calls)[1] == :teardown
+end
+
+@testset "disabling the display skips diagnostics" begin
+    result = progress(;
+        label="Sampling", nchains=1, backend=(), diagnostics=()->error("no display")
+    ) do run
+        phase = open_phase!(chain_at(run, 1), "Sampling", Determinate(1))
+        advance!(phase, 1)
+        return :sampled
+    end
+    @test result === :sampled
 end
 
 @testset "Term restores the cursor when formatting diagnostics fails" begin

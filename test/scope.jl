@@ -7,7 +7,7 @@ Records the start time of each refresh in `times`, and makes refresh number
 `long` sleep for `pause` seconds after recording its time. `times` is guarded by
 `lock`, so the body can read it during the run.
 """
-mutable struct ClockBackend
+mutable struct ClockBackend <: MCMCProgress.AbstractBackend
     times::Vector{UInt64}
     long::Int
     pause::Float64
@@ -40,7 +40,7 @@ refresh_times(backend::ClockBackend) = lock(() -> copy(backend.times), backend.l
 Records the name of every call in `calls`, and throws from the call named
 `failing`: one of `:setup`, `:refresh`, `:phase_closed` or `:teardown`.
 """
-mutable struct FailingBackend
+mutable struct FailingBackend <: MCMCProgress.AbstractBackend
     calls::Vector{Symbol}
     failing::Symbol
 end
@@ -79,7 +79,7 @@ sleeps, `inside` counts the backend calls in progress, and `overlapped` is set i
 a call starts while another is in progress. `calls` records the name of every
 call and is guarded by `lock`.
 """
-struct SlowRefreshBackend
+struct SlowRefreshBackend <: MCMCProgress.AbstractBackend
     pause::Float64
     refreshing::Threads.Atomic{Bool}
     inside::Threads.Atomic{Int}
@@ -168,7 +168,7 @@ middling(xs) = sort(xs)[(length(xs)+1)÷2]
     @test final.chains[1].phases[1].position == 10
 end
 
-@testset "progress uses the process-wide default backend when given none" begin
+@testset "progress accepts an empty tuple and uses the default when omitted" begin
     saved_default = MCMCProgress._DEFAULT_BACKEND[]
     try
         backend = MCMCProgress.RecordingBackend()
@@ -178,6 +178,9 @@ end
         end
         @test first(call_names(backend)) === :setup
         @test last(call_names(backend)) === :teardown
+        empty!(backend.calls)
+        @test quick_run(_ -> :sampled, ()) === :sampled
+        @test isempty(backend.calls)
     finally
         MCMCProgress._DEFAULT_BACKEND[] = saved_default
     end
@@ -326,7 +329,10 @@ end
     @testset "a backend that cannot refresh" begin
         backend = FailingBackend(:refresh)
         # The refresh task's exception is rethrown when the run stops it.
-        @test_throws "this backend cannot refresh" quick_run(backend) do run
+        @test_logs (
+            :error,
+            "A progress display failed while refreshing; sampling continues without a display.",
+        ) @test_throws "this backend cannot refresh" quick_run(backend) do run
             sleep(0.1)
             nothing
         end
