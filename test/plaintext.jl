@@ -4,10 +4,7 @@
     backend = PlainTextBackend(io; now=() -> clk[])
     rs0 = RunSnapshot(
         "Sampling mymodel",
-        (
-            ChainSnapshot(1, (), nothing),
-            ChainSnapshot(2, (), nothing),
-        ),
+        (ChainSnapshot(1, (), nothing), ChainSnapshot(2, (), nothing)),
     )
     handle = setup(backend, rs0)
 
@@ -261,7 +258,16 @@ end
         clk[] = opened_at + UInt64(i) * UInt64(100_000)
         cs = ChainSnapshot(
             1,
-            (PhaseSnapshot(UInt(1), "Sampling", Determinate(total), i, opened_at, nothing),),
+            (
+                PhaseSnapshot(
+                    UInt(1),
+                    "Sampling",
+                    Determinate(total),
+                    i,
+                    opened_at,
+                    nothing,
+                ),
+            ),
             nothing,
         )
         refresh(handle, RunSnapshot(rs0.label, (cs,)))

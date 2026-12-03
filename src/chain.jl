@@ -38,15 +38,15 @@ function open_phase!(c::ChainProgress, name::AbstractString, kind::PhaseKind)
     phase = Phase(name, kind, c.lock)
     lock(c.lock) do
         c.outcome[] === nothing || throw(
-            ArgumentError(
-                "chain $(c.index) has already ended (outcome $(c.outcome[]))",
-            ),
+            ArgumentError("chain $(c.index) has already ended (outcome $(c.outcome[]))"),
         )
-        isempty(c.phases) || !isopen(last(c.phases)) || throw(
-            ArgumentError(
-                "chain $(c.index) still has an open phase (`$(last(c.phases).name)`)",
-            ),
-        )
+        isempty(c.phases) ||
+            !isopen(last(c.phases)) ||
+            throw(
+                ArgumentError(
+                    "chain $(c.index) still has an open phase (`$(last(c.phases).name)`)",
+                ),
+            )
         push!(c.phases, phase)
     end
     return phase
@@ -64,11 +64,8 @@ end
 
 function set_outcome!(c::ChainProgress, outcome::Outcome)
     lock(c.lock) do
-        c.outcome[] === nothing || throw(
-            ArgumentError(
-                "chain $(c.index) has already ended as $(c.outcome[])",
-            ),
-        )
+        c.outcome[] === nothing ||
+            throw(ArgumentError("chain $(c.index) has already ended as $(c.outcome[])"))
         c.outcome[] = outcome
     end
     return outcome

@@ -124,8 +124,7 @@ struct PlainTextBackend{F} <: AbstractBackend
 end
 PlainTextBackend(io::IO=stdout; now=time_ns) = PlainTextBackend{typeof(now)}(io, now)
 
-const _DEFAULT_BACKEND =
-    Ref{Union{Nothing,AbstractBackend,BackendTuple}}(nothing)
+const _DEFAULT_BACKEND = Ref{Union{Nothing,AbstractBackend,BackendTuple}}(nothing)
 default_backend() = something(_DEFAULT_BACKEND[], PlainTextBackend())
 
 """
