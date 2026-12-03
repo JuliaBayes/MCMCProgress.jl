@@ -62,11 +62,7 @@ end
     @test_throws "runs for 1000 iterations, so it cannot advance to -1" advance!(d, -1)
     @test d.position == 0
 
-    @test_throws "still has an open phase (`Warmup`)" open_phase!(
-        c,
-        "Sampling",
-        Counting(),
-    )
+    @test_throws "still has an open phase (`Warmup`)" open_phase!(c, "Sampling", Counting())
 
     close_phase!(d)
     @test_throws "the phase \"Warmup\" is closed" advance!(d, 5)
@@ -77,7 +73,11 @@ end
     close_phase!(n)
 
     MCMCProgress.set_outcome!(c, finished)
-    @test_throws "has already ended (outcome finished)" open_phase!(c, "Sampling", Counting())
+    @test_throws "has already ended (outcome finished)" open_phase!(
+        c,
+        "Sampling",
+        Counting(),
+    )
     @test_throws "has already ended as finished" MCMCProgress.set_outcome!(c, failed)
 end
 

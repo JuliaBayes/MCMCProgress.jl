@@ -10,9 +10,9 @@ MCMCProgress.jl also features several backends to render those reports in differ
 
 ## Backends
 
-- `PlainTextBackend` prints only plain text. This is useful when running non-interactively, for example on a cluster (or if you just feel very vanilla).
-- `TermBackend` creates fancy progress bars in the terminal with [Term.jl](https://github.com/FedeClaudi/Term.jl).
-- `ProgressLoggingBackend` uses [ProgressLogging.jl](https://github.com/JuliaLogging/ProgressLogging.jl). It is better tested across different platforms than `TermBackend` but not quite as fancy.
+  - `PlainTextBackend` prints only plain text. This is useful when running non-interactively, for example on a cluster (or if you just feel very vanilla).
+  - `TermBackend` creates fancy progress bars in the terminal with [Term.jl](https://github.com/FedeClaudi/Term.jl).
+  - `ProgressLoggingBackend` uses [ProgressLogging.jl](https://github.com/JuliaLogging/ProgressLogging.jl). It is better tested across different platforms than `TermBackend` but not quite as fancy.
 
 To use `TermBackend`, you will have to load Term.jl.
 To use `ProgressLoggingBackend`, you will have to load ProgressLogging.jl and TerminalLoggers.jl.

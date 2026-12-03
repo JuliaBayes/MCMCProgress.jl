@@ -24,10 +24,8 @@ function loudly(f)
     return fetch(written)
 end
 
-run_snapshot(nchains::Integer) = RunSnapshot(
-    "Sampling mymodel",
-    ntuple(j -> ChainSnapshot(j, (), nothing), nchains),
-)
+run_snapshot(nchains::Integer) =
+    RunSnapshot("Sampling mymodel", ntuple(j -> ChainSnapshot(j, (), nothing), nchains))
 
 @testset "one bar per chain, created before the run starts and kept for the whole run" begin
     rs0 = run_snapshot(3)
@@ -256,8 +254,11 @@ end
 
 @testset "a zero-step phase renders completed work without inventing iterations" begin
     drawn = loudly() do
-        progress(; label="test", nchains=1,
-                 backend=(MCMCProgress.TermBackend(), PlainTextBackend(IOBuffer()))) do run
+        progress(;
+            label="test",
+            nchains=1,
+            backend=(MCMCProgress.TermBackend(), PlainTextBackend(IOBuffer())),
+        ) do run
             p = open_phase!(chain_at(run, 1), "Empty", Determinate(0))
             close_phase!(p)
         end
