@@ -6,11 +6,7 @@ makedocs(;
     sitename="MCMCProgress.jl",
     format=Documenter.HTML(),
     modules=[MCMCProgress],
-    pages=[
-        "index.md",
-        "hmc.md",
-        "api.md",
-    ],
+    pages=["index.md", "hmc.md", "api.md"],
     checkdocs=:exports,
     warnonly=false,
     doctest=false,

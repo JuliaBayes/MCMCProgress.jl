@@ -384,7 +384,8 @@ function print_listing()
     println("Scenes:")
     for scene in SCENES
         backends =
-            scene.fixed_backend === nothing ? join(BACKEND_NAMES, ", ") : scene.fixed_backend
+            scene.fixed_backend === nothing ? join(BACKEND_NAMES, ", ") :
+            scene.fixed_backend
         println("  ", rpad(scene.name, 12), scene.summary)
         println("  ", " "^12, "(backend: ", backends, ")")
     end
