@@ -48,6 +48,9 @@ backend tells them apart by `phase.id`.
 """
 phase_opened(handle, chain_index::Integer, phase::PhaseSnapshot) = nothing
 
+# Pass diagnostics to built-in displays while keeping the public callback's signature.
+_phase_opened(handle, i, phase, diagnostics) = phase_opened(handle, i, phase)
+
 """
     phase_closed(handle, chain_index::Integer, phase::PhaseSnapshot)
 
@@ -175,7 +178,9 @@ function _setup_backends(backends::BackendTuple, snapshot::RunSnapshot)
 end
 
 phase_opened(group::BackendHandles, i::Integer, phase::PhaseSnapshot) =
-    foreach(handle -> phase_opened(handle, i, phase), group.handles)
+    _phase_opened(group, i, phase, nothing)
+_phase_opened(group::BackendHandles, i, phase, diagnostics) =
+    foreach(handle -> _phase_opened(handle, i, phase, diagnostics), group.handles)
 phase_closed(group::BackendHandles, i::Integer, phase::PhaseSnapshot) =
     foreach(handle -> phase_closed(handle, i, phase), group.handles)
 refresh(group::BackendHandles, snapshot::RunSnapshot) =

@@ -235,40 +235,65 @@ function _set_widths!(handle::TermHandle, console_width::Integer)
 end
 
 """
-    _follow_resize!(handle::TermHandle)
+    _update_layout!(handle::TermHandle, nlines)
 
-Lay the bars out again if the terminal has changed size since the last frame:
-resize them, move them to the new bottom of the screen, clear where they were,
-and set the scroll region again, since many terminals reset it on a resize.
+Lay out the frame when the terminal size changes or the number of diagnostic
+rows moves the top of the frame. Clear the old layout and set the scroll region.
 
 The cursor goes to the last row of the new scroll region, on a new blank line,
 because where it was saved may now be inside the bars.
 """
-function _follow_resize!(handle::TermHandle)
+function _update_layout!(handle::TermHandle, nlines)
     size = _console_size()
-    size == handle.size && return nothing
     height, width = size
-    last(handle.size) == width || _set_widths!(handle, width)
+    top = _top(height, nlines)
     old_top = handle.top
-    handle.top = _top(height, _nlines(handle))
+    same_size = size == handle.size
+    same_size && old_top == top && return nothing
+    last(handle.size) == width || _set_widths!(handle, width)
+    handle.top = top
     handle.size = size
     io = handle.buffer
-    write(io, _move_to(clamp(min(old_top, handle.top), 1, height)), _CLEAR_TO_END_OF_SCREEN)
-    write(io, _scroll_region(handle.top - 1), _move_to(handle.top - 1), "\n")
+    if same_size && top < old_top
+        # Scroll existing sampler output before reserving extra rows.
+        write(io, _move_to(old_top - 1), "\n"^(old_top - top))
+    end
+    write(io, _move_to(clamp(min(old_top, top), 1, height)), _CLEAR_TO_END_OF_SCREEN)
+    write(io, _scroll_region(top - 1), _move_to(top - 1), "\n")
     return nothing
 end
 
-# Draw the title and one line per chain over the rows they had, clearing only
-# what is left of each line, and put the cursor back where output had reached.
-function _draw(handle::TermHandle)
+function _diagnostic_lines(snapshot::RunSnapshot)
+    snapshot.diagnostics === nothing && return ()
+    nchains = length(snapshot.chains)
+    lines = String[]
+    for chain in snapshot.chains
+        row = snapshot.diagnostics[chain.index]
+        isempty(row) && continue
+        text = MCMCProgress._diagnostics_text(row)
+        push!(lines, "$(_description(chain.index, nchains)): $text")
+    end
+    return lines
+end
+
+# Draw the title, bars and diagnostics. Clear the rest of each line and
+# return the cursor to where output had reached.
+function _draw(handle::TermHandle, snapshot::RunSnapshot)
+    diagnostics = _diagnostic_lines(snapshot)
     io = handle.buffer
     write(io, _BEGIN_SYNC)
-    _follow_resize!(handle)
+    _update_layout!(handle, _nlines(handle) + length(diagnostics))
     write(io, _SAVE_CURSOR)
     height = first(handle.size)
     pbar = handle.pbar
     lines = [string(hLine(pbar.width, pbar.title; style="blue dim"))]
     append!(lines, render(job, pbar) for job in pbar.jobs)
+    if pbar.width > 1
+        append!(
+            lines,
+            str_trunc(line, pbar.width; trailing_dots="…") for line in diagnostics
+        )
+    end
     for (row, line) in zip(handle.top:height, lines)
         write(io, _move_to(row), line, _RESET_STYLE, _CLEAR_TO_END_OF_LINE)
     end
@@ -281,8 +306,13 @@ end
 # line below the bars, which stay on screen.
 function _release!(handle::TermHandle)
     take!(handle.buffer)  # anything left by a frame that failed part way
-    bottom = min(handle.top + _nlines(handle) - 1, first(handle.size))
-    write(handle.buffer, _RESET_SCROLL_REGION, _move_to(bottom), "\n", _SHOW_CURSOR)
+    write(
+        handle.buffer,
+        _RESET_SCROLL_REGION,
+        _move_to(first(handle.size)),
+        "\n",
+        _SHOW_CURSOR,
+    )
     _send!(handle)
     handle.pbar.running = false
     return nothing
@@ -319,15 +349,15 @@ function refresh(handle::TermHandle, snapshot::RunSnapshot)
             _set_position!(handle.jobs[chain.index], phase.position)
         end
     end
-    _draw(handle)
+    _draw(handle, snapshot)
     return nothing
 end
 
 # The refresh task has stopped before teardown, so this render is what draws
 # each chain's final position.
-function teardown(handle::TermHandle, ::RunSnapshot)
+function teardown(handle::TermHandle, snapshot::RunSnapshot)
     try
-        _draw(handle)
+        _draw(handle, snapshot)
     finally
         _release!(handle)
     end
