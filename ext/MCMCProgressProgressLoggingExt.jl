@@ -4,7 +4,8 @@ using MCMCProgress:
     MCMCProgress, ProgressLoggingBackend, PhaseSnapshot, RunSnapshot, Determinate
 import MCMCProgress: setup, phase_opened, phase_closed, refresh, teardown
 using ProgressLogging: ProgressLevel
-using Logging: @logmsg
+using TerminalLoggers: TerminalLogger
+using Logging: Logging, @logmsg
 using UUIDs: UUID, uuid4
 
 MCMCProgress.is_loaded(::ProgressLoggingBackend) = true
@@ -15,13 +16,32 @@ mutable struct LoggedPhase
     position::Int
 end
 
-struct ProgressLoggingHandle
+struct ProgressLoggingHandle{T<:Logging.AbstractLogger}
     n_chains::Int
     phases::Dict{UInt,LoggedPhase}
+    logger::T
+    function ProgressLoggingHandle(n_chains, phases; io::IO=stderr)
+        current = Logging.current_logger()
+        # In VSCode's Julia REPL, or in Pluto, `Logging.current_logger()` will handle the
+        # `ProgressLevel` log level and route it to the custom progress bars, and thus
+        # `current_logger_shows_progress` will be true. For all other cases, we need to
+        # create a `TerminalLogger` to handle it.
+        current_logger_shows_progress = Logging.min_enabled_level(current) <= ProgressLevel
+        logger = current_logger_shows_progress ? current : TerminalLogger(io)
+        return new{typeof(logger)}(n_chains, phases, logger)
+    end
 end
 
-setup(::ProgressLoggingBackend, snapshot::RunSnapshot) =
-    ProgressLoggingHandle(length(snapshot.chains), Dict{UInt,LoggedPhase}())
+function setup(::ProgressLoggingBackend, snapshot::RunSnapshot)
+    return ProgressLoggingHandle(length(snapshot.chains), Dict{UInt,LoggedPhase}())
+end
+
+function log_progress(handle::ProgressLoggingHandle, state::LoggedPhase, progress)
+    Logging.with_logger(handle.logger) do
+        @logmsg ProgressLevel state.name progress = progress _id = state.id
+    end
+    return nothing
+end
 
 # ProgressLogging's `progress` value: a determinate phase's fraction of its
 # total, and `nothing` for a counting or binary phase, which is how
@@ -32,8 +52,12 @@ _fraction(::PhaseSnapshot) = nothing
 
 const UPDATES_PER_TOTAL = 200
 
-function log_position!(state::LoggedPhase, phase::PhaseSnapshot)
-    @logmsg ProgressLevel state.name progress = _fraction(phase) _id = state.id
+function log_position!(
+    handle::ProgressLoggingHandle,
+    state::LoggedPhase,
+    phase::PhaseSnapshot,
+)
+    log_progress(handle, state, _fraction(phase))
     state.position = phase.position
     return nothing
 end
@@ -47,14 +71,13 @@ function phase_opened(
         name = "chain $chain_index/$(handle.n_chains): $(phase.name)"
         LoggedPhase(uuid4(), name, phase.position)
     end
-    return log_position!(state, phase)
+    return log_position!(handle, state, phase)
 end
 
 function phase_closed(handle::ProgressLoggingHandle, ::Integer, phase::PhaseSnapshot)
     state = pop!(handle.phases, phase.id, nothing)
     state === nothing && return nothing
-    @logmsg ProgressLevel state.name progress = "done" _id = state.id
-    return nothing
+    return log_progress(handle, state, "done")
 end
 
 function refresh(handle::ProgressLoggingHandle, snapshot::RunSnapshot)
@@ -73,7 +96,7 @@ function refresh(handle::ProgressLoggingHandle, snapshot::RunSnapshot)
         if max(position, previous) < total && abs(position - previous) < step
             continue
         end
-        log_position!(state, phase)
+        log_position!(handle, state, phase)
     end
     return nothing
 end

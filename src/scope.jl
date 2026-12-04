@@ -196,8 +196,7 @@ function display_run(
     period::UInt64;
     diagnostics=nothing,
 )
-    period > 0 ||
-        throw(ArgumentError("a refresh period must be positive, got $period nanoseconds"))
+    period > 0 || throw(ArgumentError("refresh period must be positive, got $period ns"))
     run = RunProgress(label, nchains)
     backends = resolve_backend(backend)
     isempty(backends) && (diagnostics = nothing)

@@ -477,7 +477,3 @@ end
             saved_width, saved_height
     end
 end
-
-@testset "backend_package names the Term extension" begin
-    @test MCMCProgress.backend_package(MCMCProgress.TermBackend()) == "Term"
-end

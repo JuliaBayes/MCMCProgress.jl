@@ -1,3 +1,8 @@
+# 0.2.2
+
+Progress bars emitted by `ProgressLoggingBackend` will now be displayed in the terminal.
+This is because `ProgressLoggingBackend` now sends logs to `TerminalLogger` if the default logger doesn't display progress bars.
+
 # 0.2.1
 
 Remove flickering in TermBackend when the terminal window is resized.
