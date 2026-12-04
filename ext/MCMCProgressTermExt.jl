@@ -289,7 +289,10 @@ function _draw(handle::TermHandle, snapshot::RunSnapshot)
     lines = [string(hLine(pbar.width, pbar.title; style="blue dim"))]
     append!(lines, render(job, pbar) for job in pbar.jobs)
     if pbar.width > 1
-        append!(lines, str_trunc(line, pbar.width; trailing_dots="…") for line in diagnostics)
+        append!(
+            lines,
+            str_trunc(line, pbar.width; trailing_dots="…") for line in diagnostics
+        )
     end
     for (row, line) in zip(handle.top:height, lines)
         write(io, _move_to(row), line, _RESET_STYLE, _CLEAR_TO_END_OF_LINE)
@@ -304,7 +307,11 @@ end
 function _release!(handle::TermHandle)
     take!(handle.buffer)  # anything left by a frame that failed part way
     write(
-        handle.buffer, _RESET_SCROLL_REGION, _move_to(first(handle.size)), "\n", _SHOW_CURSOR
+        handle.buffer,
+        _RESET_SCROLL_REGION,
+        _move_to(first(handle.size)),
+        "\n",
+        _SHOW_CURSOR,
     )
     _send!(handle)
     handle.pbar.running = false

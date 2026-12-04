@@ -54,7 +54,9 @@ function announce!(handle, state::RunSnapshot, announced::Announced)
     for (j, chain) in pairs(state.chains)
         for (k, phase) in pairs(chain.phases)
             if k > announced.opened[j]
-                diagnostics = k == length(chain.phases) ? _chain_diagnostics(state, chain.index) : nothing
+                diagnostics =
+                    k == length(chain.phases) ? _chain_diagnostics(state, chain.index) :
+                    nothing
                 _phase_opened(handle, chain.index, phase, diagnostics)
                 announced.opened[j] = k
             end
@@ -129,7 +131,14 @@ function spawn_refresh(
     diagnostics=nothing,
 )
     pool = Threads.threadpoolsize(:interactive) > 0 ? :interactive : :default
-    return Threads.@spawn pool refresh_loop(run, handle, announced, period, stop, diagnostics)
+    return Threads.@spawn pool refresh_loop(
+        run,
+        handle,
+        announced,
+        period,
+        stop,
+        diagnostics,
+    )
 end
 
 """
@@ -169,14 +178,23 @@ end
 ```
 """
 function progress(
-    f; label::AbstractString, nchains::Integer, backend=default_backend(), diagnostics=nothing
+    f;
+    label::AbstractString,
+    nchains::Integer,
+    backend=default_backend(),
+    diagnostics=nothing,
 )
     return display_run(f, label, nchains, backend, REFRESH_PERIOD; diagnostics)
 end
 
 # `progress` with an explicit refresh period.
 function display_run(
-    f, label::AbstractString, nchains::Integer, backend, period::UInt64; diagnostics=nothing
+    f,
+    label::AbstractString,
+    nchains::Integer,
+    backend,
+    period::UInt64;
+    diagnostics=nothing,
 )
     period > 0 ||
         throw(ArgumentError("a refresh period must be positive, got $period nanoseconds"))

@@ -5,8 +5,8 @@ struct ZeroBasedRows{T} <: AbstractVector{T}
     rows::Vector{T}
 end
 Base.size(rows::ZeroBasedRows) = size(rows.rows)
-Base.axes(rows::ZeroBasedRows) = (0:(length(rows) - 1),)
-Base.getindex(rows::ZeroBasedRows, i::Int) = rows.rows[i + 1]
+Base.axes(rows::ZeroBasedRows) = (0:(length(rows)-1),)
+Base.getindex(rows::ZeroBasedRows, i::Int) = rows.rows[i+1]
 
 @testset "diagnostics are shared, owned snapshots with live and final text" begin
     left, right = MCMCProgress.RecordingBackend(), MCMCProgress.RecordingBackend()
@@ -21,7 +21,9 @@ Base.getindex(rows::ZeroBasedRows, i::Int) = rows.rows[i + 1]
         ZeroBasedRows(rows)
     end
     quick_run(
-        (PlainTextBackend(io), left, right, clock); nchains=2, diagnostics=source
+        (PlainTextBackend(io), left, right, clock);
+        nchains=2,
+        diagnostics=source,
     ) do run
         open_phase!(chain_at(run, 1), "Sampling", Binary())
         # A refresh already in flight can precede the new phase.
@@ -33,7 +35,7 @@ Base.getindex(rows::ZeroBasedRows, i::Int) = rows.rows[i + 1]
     @test all(a === b for (a, b) in zip(left.calls, right.calls))
     @test calls[] == length(snapshots)
     @test Tuple(last(snapshots).diagnostics) ==
-        ((draws=calls[], divergences=0), (draws=calls[], divergences=2))
+          ((draws=calls[], divergences=0), (draws=calls[], divergences=2))
     rows[1] = (draws=999, divergences=999)
     @test first(snapshots).diagnostics[1] == (draws=1, divergences=0)
     @test length(split(live, '\n'; keepempty=false)) == 1
@@ -103,7 +105,10 @@ end
 @testset "disabling the display skips diagnostics" begin
     result = progress(
         _ -> :sampled;
-        label="Sampling", nchains=1, backend=(), diagnostics=()->error("no display")
+        label="Sampling",
+        nchains=1,
+        backend=(),
+        diagnostics=()->error("no display"),
     )
     @test result === :sampled
 end

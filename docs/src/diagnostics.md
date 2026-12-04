@@ -8,7 +8,7 @@ The same approach works for other sampler statistics, such as a count of NUTS di
 
 Each chain tracks how many draws were taken and how many proposals were accepted.
 After each draw, the sampling task writes both counts under that chain's lock, then
-calls [`advance!`](@ref). If you want the rate to exclude warmup, you should reset 
+calls [`advance!`](@ref). If you want the rate to exclude warmup, you should reset
 the counts after warmup.
 
 ## Read the counts for display
@@ -27,19 +27,19 @@ end
 ```
 
 The function should return a named tuple per chain in chain order, using a tuple or vector.
-The TermBackend will display the field names and values below the bars, while PlainTextBackend 
-includes them in progress updates and final summaries. No diagnostics will be shown if you 
+The TermBackend will display the field names and values below the bars, while PlainTextBackend
+includes them in progress updates and final summaries. No diagnostics will be shown if you
 return an empty named tuple. Custom backends can read `snapshot.diagnostics`.
 
 The refresh task calls the function during sampling, and the task that called
-`progress` calls said function once more for the final display. No progress locks are held 
+`progress` calls said function once more for the final display. No progress locks are held
 during either call.
 
 A shallow copy of a returned vector is made and shared by the snapshot with all backends.
 Make sure to return a vector that remains stable during the copy, and copy mutable field values
 that the sampler may change while backends read them.
 
-Progress and diagnostics may reflect different draws in a refresh, so it's a good idea to include 
+Progress and diagnostics may reflect different draws in a refresh, so it's a good idea to include
 the draw count (denominator) used for a rate.
 
 ## Handling callback failures

@@ -113,7 +113,10 @@ function refresh(handle::PlainTextHandle, snapshot::RunSnapshot)
         key = (phase.id, _bucket(phase))
         get(handle.last_written, chain.index, nothing) == key && continue
         _write_phase_line!(
-            handle, chain.index, phase, _chain_diagnostics(snapshot, chain.index)
+            handle,
+            chain.index,
+            phase,
+            _chain_diagnostics(snapshot, chain.index),
         )
     end
     return nothing
