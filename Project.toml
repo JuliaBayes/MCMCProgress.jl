@@ -10,10 +10,12 @@ Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 UUIDs = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 
 [weakdeps]
+Progbiotic = "fd93e9f9-5ff4-4e8b-9dd3-c466c8f67570"
 ProgressLogging = "33c8b6b6-d38a-422a-b730-caa89a2f386c"
 Term = "22787eb5-b846-44ae-b979-8e399b8463ab"
 
 [extensions]
+MCMCProgressProgbioticExt = "Progbiotic"
 MCMCProgressProgressLoggingExt = "ProgressLogging"
 MCMCProgressTermExt = "Term"
 
@@ -21,6 +23,7 @@ MCMCProgressTermExt = "Term"
 DocStringExtensions = "0.9, 0.10"
 Logging = "1"
 Printf = "1"
+Progbiotic = "0.11"
 ProgressLogging = "0.1.6"
 Term = "2.2"
 UUIDs = "1"

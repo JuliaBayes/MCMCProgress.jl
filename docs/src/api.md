@@ -48,4 +48,5 @@ MCMCProgress.AbstractBackend
 MCMCProgress.ProgressLoggingBackend
 MCMCProgress.PlainTextBackend
 MCMCProgress.TermBackend
+MCMCProgress.ProgbioticBackend
 ```

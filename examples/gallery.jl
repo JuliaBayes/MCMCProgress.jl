@@ -2,7 +2,8 @@
 # runs several chains through all three kinds in sequence, a scene for each of
 # the three endings a run can have, and Term's spinner styles side by side.
 # Every scene runs through whichever backend is asked for on the command line,
-# so the three backends can be compared against each other.
+# so the backends can be compared against each other. The Progbiotic backend
+# makes this environment need Julia 1.13 or later.
 #
 # The sampler is fake: it sleeps for a short, randomised interval per step, so
 # every scene takes a few seconds.
@@ -12,6 +13,7 @@
 using MCMCProgress
 using Term
 using ProgressLogging
+using Progbiotic: Progbiotic
 using TerminalLoggers: TerminalLogger
 using Logging: with_logger
 
@@ -179,7 +181,7 @@ struct Scene
     fixed_backend::Union{String,Nothing}    # the only backend this scene runs through, or nothing for any of them
 end
 
-const BACKEND_NAMES = ("plaintext", "term", "progresslogging")
+const BACKEND_NAMES = ("plaintext", "term", "progresslogging", "progbiotic")
 
 const SCENES = [
     Scene(
@@ -280,6 +282,8 @@ function with_backend(f, name::AbstractString)
         f(PlainTextBackend())
     elseif name == "term"
         f(TermBackend())
+    elseif name == "progbiotic"
+        f(ProgbioticBackend())
     elseif name == "progresslogging"
         with_logger(TerminalLogger()) do
             f(ProgressLoggingBackend())
@@ -405,7 +409,9 @@ function print_usage()
     println()
     println("Options:")
     println("  --scene NAME     run one scene; see the scene list below")
-    println("  --backend NAME   plaintext, term, or progresslogging (default: plaintext)")
+    println(
+        "  --backend NAME   plaintext, term, progresslogging, or progbiotic (default: plaintext)",
+    )
     println("  --all            run every scene that takes a backend, once each")
     println("  --list           print the scene and backend list below, then exit")
     println("  --help, -h       print this message and exit")
