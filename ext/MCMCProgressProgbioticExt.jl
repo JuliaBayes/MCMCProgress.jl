@@ -34,6 +34,12 @@ _theme(backend::ProgbioticBackend) = backend.theme
 _total(phase::PhaseSnapshot{Determinate}) = phase.kind.total
 _total(::PhaseSnapshot) = nothing
 
+# Text from the user is written into a fixed area of the screen, where a newline
+# or an escape code would move the cursor, clear the screen or split a row.
+# Control characters, line separators and invalid characters become spaces.
+_clean(text::AbstractString) =
+    map(c -> isvalid(c) && !iscntrl(c) && c ∉ ('\u2028', '\u2029') ? c : ' ', text)
+
 # A bar has no other place to show its chain, so the description carries the
 # chain index.
 _description(chain_index::Integer, nchains::Integer) = "chain $chain_index/$nchains"
@@ -41,7 +47,7 @@ _description(
     chain_index::Integer,
     nchains::Integer,
     phase::PhaseSnapshot,
-) = "chain $chain_index/$nchains: $(phase.name)"
+) = "chain $chain_index/$nchains: $(_clean(phase.name))"
 
 # A `Progress` built with `start=false` never starts Progbiotic's drawing task.
 # Only `update!` is called on it: `finish!` and `cancel!` would start that task
@@ -132,7 +138,8 @@ function setup(backend::ProgbioticBackend, snapshot::RunSnapshot)
         j => _chain_line(_description(j, nchains), theme) for j in order
     )
     size = _console_size()
-    handle = ProgbioticHandle(theme, snapshot.label, order, lines, IOBuffer(), size, 0)
+    label = _clean(snapshot.label)
+    handle = ProgbioticHandle(theme, label, order, lines, IOBuffer(), size, 0)
     nlines = _nlines(handle)
     handle.top = _top(first(size), nlines)
 
@@ -365,7 +372,7 @@ function _diagnostic_lines(handle::ProgbioticHandle, snapshot::RunSnapshot)
     for chain in snapshot.chains
         row = snapshot.diagnostics[chain.index]
         isempty(row) && continue
-        text = MCMCProgress._diagnostics_text(row)
+        text = _clean(MCMCProgress._diagnostics_text(row))
         push!(lines, "$(_description(chain.index, _nchains(handle))): $text")
     end
     return lines
