@@ -16,6 +16,12 @@ MCMCProgress.jl also features several backends to render those reports in differ
 
 To use `TermBackend` or `ProgressLoggingBackend`, you will have to load Term.jl or ProgressLogging.jl, respectively.
 
+## Live diagnostics
+
+Pass a `diagnostics` function to `progress` to display per-chain values such as
+acceptance rates. The [live diagnostics guide](docs/src/diagnostics.md) walks
+through a [runnable Metropolis sampler](examples/diagnostics.jl).
+
 ## Example gallery
 
 From a checkout, install the example dependencies and run the gallery:
