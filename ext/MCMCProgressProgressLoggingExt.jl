@@ -22,6 +22,10 @@ struct ProgressLoggingHandle{T<:Logging.AbstractLogger}
     logger::T
     function ProgressLoggingHandle(n_chains, phases; io::IO=stderr)
         current = Logging.current_logger()
+        # In VSCode's Julia REPL, or in Pluto, `Logging.current_logger()` will handle the
+        # `ProgressLevel` log level and route it to the custom progress bars, and thus
+        # `current_logger_shows_progress` will be true. For all other cases, we need to
+        # create a `TerminalLogger` to handle it.
         current_logger_shows_progress = Logging.min_enabled_level(current) <= ProgressLevel
         logger = current_logger_shows_progress ? current : TerminalLogger(io)
         return new{typeof(logger)}(n_chains, phases, logger)
