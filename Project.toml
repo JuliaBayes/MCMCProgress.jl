@@ -18,20 +18,10 @@ MCMCProgressProgressLoggingExt = "ProgressLogging"
 MCMCProgressTermExt = "Term"
 
 [compat]
-Dates = "1"
-DocStringExtensions = "0.9.5, 0.10"
+DocStringExtensions = "0.9, 0.10"
 Logging = "1"
 Printf = "1"
 ProgressLogging = "0.1.6"
-Term = "2.2.0"
+Term = "2.2"
 UUIDs = "1"
 julia = "1.10.10"
-
-[extras]
-Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
-ProgressLogging = "33c8b6b6-d38a-422a-b730-caa89a2f386c"
-Term = "22787eb5-b846-44ae-b979-8e399b8463ab"
-Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
-
-[targets]
-test = ["Dates", "ProgressLogging", "Term", "Test"]
