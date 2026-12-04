@@ -16,27 +16,24 @@ mutable struct LoggedPhase
     position::Int
 end
 
-struct ProgressLoggingHandle
+struct ProgressLoggingHandle{T<:Logging.AbstractLogger}
     n_chains::Int
     phases::Dict{UInt,LoggedPhase}
-    terminal_logger::TerminalLogger
+    logger::T
+    function ProgressLoggingHandle(n_chains, phases; io::IO=stderr)
+        current = Logging.current_logger()
+        current_logger_shows_progress = Logging.min_enabled_level(current) <= ProgressLevel
+        logger = current_logger_shows_progress ? current : TerminalLogger(io)
+        return new{typeof(logger)}(n_chains, phases, logger)
+    end
 end
 
 function setup(::ProgressLoggingBackend, snapshot::RunSnapshot)
-    return ProgressLoggingHandle(
-        length(snapshot.chains),
-        Dict{UInt,LoggedPhase}(),
-        TerminalLogger(),
-    )
+    return ProgressLoggingHandle(length(snapshot.chains), Dict{UInt,LoggedPhase}())
 end
 
-# If this runs in VSCode or Pluto, we use their loggers, otherwise a TerminalLogger
-# is needed
 function log_progress(handle::ProgressLoggingHandle, state::LoggedPhase, progress)
-    current = Logging.current_logger()
-    shows_progress = Logging.min_enabled_level(current) <= ProgressLevel
-    logger = shows_progress ? current : handle.terminal_logger
-    Logging.with_logger(logger) do
+    Logging.with_logger(handle.logger) do
         @logmsg ProgressLevel state.name progress = progress _id = state.id
     end
     return nothing

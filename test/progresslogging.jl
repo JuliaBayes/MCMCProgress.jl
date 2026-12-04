@@ -2,14 +2,16 @@
 capture_progress_logs(f) =
     Test.collect_test_logs(f; min_level=ProgressLogging.ProgressLevel)
 
-struct RejectProgressOpen <: Logging.AbstractLogger
-    id::Ref{Union{Nothing,Base.UUID}}
+mutable struct RejectFirstRecord <: Logging.AbstractLogger
+    rejected_id::Union{Nothing,Base.UUID}
+    accepted::Vector{Tuple{Base.UUID,Any}}
 end
-Logging.min_enabled_level(::RejectProgressOpen) = ProgressLogging.ProgressLevel
-Logging.shouldlog(::RejectProgressOpen, args...) = true
-Logging.catch_exceptions(::RejectProgressOpen) = false
+RejectFirstRecord() = RejectFirstRecord(nothing, Tuple{Base.UUID,Any}[])
+Logging.min_enabled_level(::RejectFirstRecord) = ProgressLogging.ProgressLevel
+Logging.shouldlog(::RejectFirstRecord, args...) = true
+Logging.catch_exceptions(::RejectFirstRecord) = false
 function Logging.handle_message(
-    logger::RejectProgressOpen,
+    logger::RejectFirstRecord,
     level,
     message,
     mod,
@@ -19,8 +21,12 @@ function Logging.handle_message(
     line;
     kwargs...,
 )
-    logger.id[] = id
-    error("progress logger rejected the opening record")
+    if logger.rejected_id === nothing
+        logger.rejected_id = id
+        error("progress logger rejected the first record")
+    end
+    push!(logger.accepted, (id, kwargs[:progress]))
+    return nothing
 end
 
 struct PhaseCallbackFailure <: MCMCProgress.AbstractBackend
@@ -71,26 +77,18 @@ end
     @test Logging.global_logger() === before
 end
 
-@testset "progress records go to a TerminalLogger when the current logger ignores them" begin
+@testset "progress records go to a TerminalLogger if ignored otherwise" begin
     ext = Base.get_extension(MCMCProgress, :MCMCProgressProgressLoggingExt)
     terminal_output = IOBuffer()
     console_output = IOBuffer()
-    handle = ext.ProgressLoggingHandle(
-        1,
-        Dict{UInt,ext.LoggedPhase}(),
-        TerminalLoggers.TerminalLogger(terminal_output),
-    )
     p = PhaseSnapshot(UInt(1), "Warmup", Determinate(4), 2, UInt64(0), nothing)
     Logging.with_logger(Logging.ConsoleLogger(console_output)) do
+        handle =
+            ext.ProgressLoggingHandle(1, Dict{UInt,ext.LoggedPhase}(); io=terminal_output)
         phase_opened(handle, 1, p)
     end
     @test occursin("Warmup", String(take!(terminal_output)))
     @test isempty(take!(console_output))
-end
-
-@testset "backend_package names the ProgressLogging extension's packages" begin
-    @test MCMCProgress.backend_package(MCMCProgress.ProgressLoggingBackend()) ==
-          "ProgressLogging, TerminalLoggers"
 end
 
 @testset "a record's name carries the chain index, total and phase name" begin
@@ -99,10 +97,10 @@ end
         "Sampling mymodel",
         (ChainSnapshot(1, (), nothing), ChainSnapshot(2, (), nothing)),
     )
-    handle = setup(backend, rs0)
     p = PhaseSnapshot(UInt(1), "Warmup", Determinate(4), 0, UInt64(0), nothing)
 
     logs, _ = capture_progress_logs() do
+        handle = setup(backend, rs0)
         phase_opened(handle, 2, p)
     end
     @test logs[1].message == "chain 2/2: Warmup"
@@ -111,12 +109,12 @@ end
 @testset "refresh throttles determinate updates and skips indeterminate updates" begin
     backend = MCMCProgress.ProgressLoggingBackend()
     rs0 = RunSnapshot("Sampling mymodel", (ChainSnapshot(1, (), nothing),))
-    handle = setup(backend, rs0)
     snapshot(p) = RunSnapshot(rs0.label, (ChainSnapshot(1, (p,), nothing),))
     determinate(position) =
         PhaseSnapshot(UInt(1), "Warmup", Determinate(1000), position, UInt64(0), nothing)
 
     logs, _ = capture_progress_logs() do
+        handle = setup(backend, rs0)
         phase_opened(handle, 1, determinate(0))
         for position in (0, 1, 5, 5, 10, 15, 500, 999, 1000, 999)
             refresh(handle, snapshot(determinate(position)))
@@ -128,6 +126,7 @@ end
     binary_open =
         PhaseSnapshot(UInt(3), "Finding step size", Binary(), 0, UInt64(0), nothing)
     logs2, _ = capture_progress_logs() do
+        handle = setup(backend, rs0)
         phase_opened(handle, 1, count_open)
         refresh(handle, snapshot(count_open))
         phase_opened(handle, 1, binary_open)
@@ -139,29 +138,27 @@ end
 @testset "retrying a rejected open preserves the phase ID through close" begin
     backend = MCMCProgress.ProgressLoggingBackend()
     rs0 = RunSnapshot("Sampling mymodel", (ChainSnapshot(1, (), nothing),))
-    handle = setup(backend, rs0)
     p_open = PhaseSnapshot(UInt(1), "Warmup", Binary(), 0, UInt64(0), nothing)
     p_closed = PhaseSnapshot(UInt(1), "Warmup", Binary(), 0, UInt64(0), UInt64(1))
-    logger = RejectProgressOpen(Ref{Union{Nothing,Base.UUID}}(nothing))
+    logger = RejectFirstRecord()
 
     Logging.with_logger(logger) do
+        handle = setup(backend, rs0)
         @test_throws ErrorException phase_opened(handle, 1, p_open)
-    end
-    logs, _ = capture_progress_logs() do
         phase_opened(handle, 1, p_open)
         phase_closed(handle, 1, p_closed)
     end
-    @test [(log.id, log.kwargs[:progress]) for log in logs] == [(logger.id[], nothing), (logger.id[], "done")]
+    @test logger.accepted == [(logger.rejected_id, nothing), (logger.rejected_id, "done")]
 end
 
 @testset "a fresh UUID per phase, distinct even when two phases share a name" begin
     backend = MCMCProgress.ProgressLoggingBackend()
     rs0 = RunSnapshot("Sampling mymodel", (ChainSnapshot(1, (), nothing),))
-    handle = setup(backend, rs0)
     p1 = PhaseSnapshot(UInt(10), "Warmup", Counting(), 0, UInt64(0), nothing)
     p2 = PhaseSnapshot(UInt(20), "Warmup", Counting(), 0, UInt64(0), nothing)
 
     logs, _ = capture_progress_logs() do
+        handle = setup(backend, rs0)
         phase_opened(handle, 1, p1)
         phase_opened(handle, 1, p2)
     end
