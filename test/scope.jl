@@ -583,7 +583,10 @@ end
 
 @testset "failed setup cleans up started backends" begin
     first, last = MCMCProgress.RecordingBackend(), MCMCProgress.RecordingBackend()
-    @test_throws ErrorException quick_run(_ -> nothing, (first, FailingBackend(:setup), last))
+    @test_throws ErrorException quick_run(
+        _ -> nothing,
+        (first, FailingBackend(:setup), last),
+    )
     @test call_names(first) == [:setup, :teardown]
     @test isempty(last.calls)
 end

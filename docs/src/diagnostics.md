@@ -6,15 +6,16 @@ The same approach works for other sampler statistics, such as a count of NUTS di
 
 ## Record statistics in the sampler
 
-Each chain tracks how many draws it has taken and how many proposals it has accepted.
+Each chain tracks how many draws were taken and how many proposals were accepted.
 After each draw, the sampling task writes both counts under that chain's lock, then
-calls [`advance!`](@ref). Reset the counts after warmup if the rate should exclude warmup.
+calls [`advance!`](@ref). If you want the rate to exclude warmup, you should reset 
+the counts after warmup.
 
 ## Read the counts for display
 
 Pass a zero-argument function to [`progress`](@ref MCMCProgress.progress) as `diagnostics`.
-The example's function reads both counts under the same lock used to write them.
-It returns `missing` for the acceptance rate until the chain takes its first draw.
+The function in the example reads both counts under the same lock used to write them.
+It returns `missing` for the acceptance rate until the first draw was stored in the chain.
 
 ```julia
 diagnostics = () -> map(eachindex(counts)) do chain
@@ -25,21 +26,21 @@ diagnostics = () -> map(eachindex(counts)) do chain
 end
 ```
 
-Return one named tuple per chain in chain order, using a tuple or vector. Term shows
-the field names and values below the bars. Plain text includes them in progress
-updates and final summaries. An empty named tuple hides a chain's diagnostics.
-Custom backends can read `snapshot.diagnostics`.
+The function should return a named tuple per chain in chain order, using a tuple or vector.
+The TermBackend will display the field names and values below the bars, while PlainTextBackend 
+includes them in progress updates and final summaries. No diagnostics will be shown if you 
+return an empty named tuple. Custom backends can read `snapshot.diagnostics`.
 
-The refresh task calls the function during sampling. The task that called
-`progress` calls it once more for the final display. MCMCProgress holds no
-progress locks during either call.
+The refresh task calls the function during sampling, and the task that called
+`progress` calls said function once more for the final display. No progress locks are held 
+during either call.
 
-MCMCProgress makes a shallow copy of a returned vector and shares the snapshot
-with all backends. Return a vector that remains stable during the copy. Copy
-mutable field values that the sampler may change while backends read them.
+A shallow copy of a returned vector is made and shared by the snapshot with all backends.
+Make sure to return a vector that remains stable during the copy, and copy mutable field values
+that the sampler may change while backends read them.
 
-Progress and diagnostics may reflect different draws in a refresh. Include the
-draw count used for a rate so readers can see its denominator.
+Progress and diagnostics may reflect different draws in a refresh, so it's a good idea to include 
+the draw count (denominator) used for a rate.
 
 ## Handling callback failures
 
