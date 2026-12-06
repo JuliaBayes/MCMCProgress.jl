@@ -8,7 +8,7 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [compat]
 Dates = "1"
-Logging = "1"
+Logging = "<0.0.1, 1"
 ProgressLogging = "0.1.6"
 Term = "2.2"
 TerminalLoggers = "0.1"
