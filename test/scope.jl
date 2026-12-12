@@ -168,22 +168,8 @@ middling(xs) = sort(xs)[(length(xs)+1)÷2]
     @test final.chains[1].phases[1].position == 10
 end
 
-@testset "progress accepts an empty tuple and uses the default when omitted" begin
-    saved_default = MCMCProgress._DEFAULT_BACKEND[]
-    try
-        backend = MCMCProgress.RecordingBackend()
-        set_backend!(backend)
-        progress(; label="Sampling mymodel", nchains=1) do run
-            nothing
-        end
-        @test first(call_names(backend)) === :setup
-        @test last(call_names(backend)) === :teardown
-        empty!(backend.calls)
-        @test quick_run(_ -> :sampled, ()) === :sampled
-        @test isempty(backend.calls)
-    finally
-        MCMCProgress._DEFAULT_BACKEND[] = saved_default
-    end
+@testset "progress without a backend returns the body's result" begin
+    @test progress(_ -> :sampled; label="Sampling mymodel", nchains=1) === :sampled
 end
 
 @testset "phases are announced to the backend in the order a chain opens them" begin

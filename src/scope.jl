@@ -142,27 +142,25 @@ function spawn_refresh(
 end
 
 """
-    progress(f; label, nchains, backend=default_backend(), diagnostics=nothing)
+    progress(f; label, nchains, backend=(), diagnostics=nothing)
 
 Display the progress of a run of `nchains` chains called `label` while `f(run)`
 samples, and return whatever `f` returns.
 
-`backend` selects the backend to display the progress report. If it is omitted,
-the default set by `set_backend!` is used, or [`PlainTextBackend`](@ref) if none is set.
-Pass `()` to skip the display, and `backend=(a, b)` to use multiple displays.
+`backend` specifies how to display the progress report, with the possibility of
+multiple displays. If no backend is passed, `progress` just returns `f(run)`.
 
 `diagnostics` is an optional zero-argument function. It returns one named tuple
 per chain in a tuple or vector. Field names label the displayed values. An empty
 named tuple hides that chain's diagnostics. See [Live diagnostics](@ref live-diagnostics)
 for an example and guidance on collecting values safely.
-An empty backend tuple skips the diagnostics function as well as the display.
 
 `f` must wait for all tasks it starts before returning. Use `@sync`, as in the
 example below. Otherwise, workers can keep running after `progress` closes their
 phases.
 
 ```julia
-progress(; label="Sampling mymodel", nchains=4) do run
+progress(; label="Sampling mymodel", nchains=4, backend=PlainTextBackend()) do run
     @sync for j in 1:4
         Threads.@spawn begin
             c = chain_at(run, j)
@@ -181,7 +179,7 @@ function progress(
     f;
     label::AbstractString,
     nchains::Integer,
-    backend=default_backend(),
+    backend=(),
     diagnostics=nothing,
 )
     return display_run(f, label, nchains, backend, REFRESH_PERIOD; diagnostics)
@@ -199,7 +197,7 @@ function display_run(
     period > 0 || throw(ArgumentError("refresh period must be positive, got $period ns"))
     run = RunProgress(label, nchains)
     backends = resolve_backend(backend)
-    isempty(backends) && (diagnostics = nothing)
+    isempty(backends) && return f(run)
     # A failure in `setup` leaves nothing to finish off: there is no handle yet.
     handle = setup(backends, RunSnapshot(run))
     announced = Announced(length(run.chains))
