@@ -11,8 +11,7 @@ It provides a backend-agnostic interface which sampling packages can use to regi
 
 You can pick between the backends listed above with the `backend` keyword.
 
-  - If you omit `backend`, the default is `PlainTextBackend()`. You can change it for the current Julia process with `MCMCProgress.set_backend!`.
-  - Set `backend=()` to run without a display. The sampler can still report progress.
+  - If you omit `backend`, or set `backend=()`, `progress` only runs the sampler: there is no display. The sampler can still report progress.
   - Use a tuple to display progress in several ways at once. For example, `backend=(PlainTextBackend(), ProgressLoggingBackend())` prints plain text and sends progress logs.
 
 For `TermBackend()`, you need to load `Term` first.

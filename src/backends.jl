@@ -111,9 +111,8 @@ _check_backend_loaded(backends::BackendTuple) =
 """
     PlainTextBackend(io::IO=stdout; now=time_ns)
 
-This backend writes plain text progress bars to `io`. It is what
-`resolve_backend` returns when no other backend is selected, and needs
-no package extension.
+This backend writes plain text progress bars to `io`, and doesn't need a package
+extension.
 
 `now` times a phase that is still open: called with no arguments, it must
 return a `UInt64` count of nanoseconds, as `time_ns` does. It is not called for
@@ -127,28 +126,10 @@ struct PlainTextBackend{F} <: AbstractBackend
 end
 PlainTextBackend(io::IO=stdout; now=time_ns) = PlainTextBackend{typeof(now)}(io, now)
 
-const _DEFAULT_BACKEND = Ref{Union{Nothing,AbstractBackend,BackendTuple}}(nothing)
-default_backend() = something(_DEFAULT_BACKEND[], PlainTextBackend())
-
-"""
-    set_backend!(backend)
-
-Set the process-wide default backend: what `resolve_backend` returns
-for a run started without an explicit `backend` argument. Can be called from
-`startup.jl`. Throws if `backend` needs a package extension that is not loaded.
-"""
-function set_backend!(backend::Union{AbstractBackend,BackendTuple})
-    _check_backend_loaded(backend)
-    _DEFAULT_BACKEND[] = backend
-    return backend
-end
-
 """
     resolve_backend(backend) -> BackendTuple
 
-Return the backends used by a run, as a tuple. Backends can be passed explicitly or
-via `set_backend!`. A single backend is wrapped in a one-element tuple. If `()` is
-passed, progress recording is skipped.
+Return the `backend` or `backends` as a tuple.
 """
 resolve_backend(backend::AbstractBackend) = resolve_backend((backend,))
 resolve_backend(backends::BackendTuple) = _check_backend_loaded(backends)

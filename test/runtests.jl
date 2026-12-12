@@ -1,7 +1,7 @@
 using MCMCProgress
 using MCMCProgress: finished, failed, interrupted
 using MCMCProgress: RunSnapshot, ChainSnapshot, PhaseSnapshot
-using MCMCProgress: setup, phase_opened, phase_closed, refresh, teardown, set_backend!
+using MCMCProgress: setup, phase_opened, phase_closed, refresh, teardown
 using Test
 using ProgressLogging: ProgressLogging
 using Logging: Logging
@@ -73,22 +73,10 @@ using Dates: Dates
         @test MCMCProgress.phase_closed(NoOpTestBackend(), 1, ps) === nothing
     end
 
-    @testset "backend selection precedence" begin
-        saved_default = MCMCProgress._DEFAULT_BACKEND[]
-        try
-            MCMCProgress._DEFAULT_BACKEND[] = nothing
-            @test MCMCProgress.default_backend() isa PlainTextBackend
-
-            process_default = MCMCProgress.RecordingBackend()
-            set_backend!(process_default)
-            @test MCMCProgress.default_backend() === process_default
-
-            explicit_backend = MCMCProgress.RecordingBackend()
-            @test MCMCProgress.resolve_backend(explicit_backend) === (explicit_backend,)
-            @test MCMCProgress.resolve_backend(()) === ()
-        finally
-            MCMCProgress._DEFAULT_BACKEND[] = saved_default
-        end
+    @testset "resolve_backend wraps a single backend in a tuple" begin
+        explicit_backend = MCMCProgress.RecordingBackend()
+        @test MCMCProgress.resolve_backend(explicit_backend) === (explicit_backend,)
+        @test MCMCProgress.resolve_backend(()) === ()
     end
 
     @testset "clear error for a backend whose extension is not loaded" begin
@@ -98,7 +86,6 @@ using Dates: Dates
         MCMCProgress.backend_package(::UnloadedExtBackend) = "FakeExtPackage"
 
         @test_throws "FakeExtPackage" MCMCProgress.resolve_backend(UnloadedExtBackend())
-        @test_throws "FakeExtPackage" set_backend!(UnloadedExtBackend())
     end
 
 end
