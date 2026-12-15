@@ -132,7 +132,17 @@ PlainTextBackend(io::IO=stdout; now=time_ns) = PlainTextBackend{typeof(now)}(io,
 Return the `backend` or `backends` as a tuple.
 """
 resolve_backend(backend::AbstractBackend) = resolve_backend((backend,))
-resolve_backend(backends::BackendTuple) = _check_backend_loaded(backends)
+function resolve_backend(backends::BackendTuple)
+    for backend in backends
+        is_loaded(backend) && continue
+        pkg = backend_package(backend)
+        throw(
+            ArgumentError(
+                "extension for $(typeof(backend)) missing; load it with `using $pkg`",
+            ),
+        )
+    end
+end
 
 # Keep custom backends' tuple-valued handles separate from composed handles.
 struct BackendHandles{T<:Tuple}
