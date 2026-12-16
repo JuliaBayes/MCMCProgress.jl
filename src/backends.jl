@@ -95,19 +95,6 @@ doesn't require an extension.
 """
 is_loaded(backend::AbstractBackend) = backend_package(backend) === nothing
 
-function _check_backend_loaded(backend::AbstractBackend)
-    is_loaded(backend) && return nothing
-    pkg = backend_package(backend)
-    throw(
-        ArgumentError(
-            "extension for $(typeof(backend)) missing; load it with `using $pkg`",
-        ),
-    )
-end
-
-_check_backend_loaded(backends::BackendTuple) =
-    (foreach(_check_backend_loaded, backends); backends)
-
 """
     PlainTextBackend(io::IO=stdout; now=time_ns)
 
@@ -142,6 +129,7 @@ function resolve_backend(backends::BackendTuple)
             ),
         )
     end
+    return backends
 end
 
 # Keep custom backends' tuple-valued handles separate from composed handles.
