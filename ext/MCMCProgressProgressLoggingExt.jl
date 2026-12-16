@@ -8,7 +8,7 @@ using TerminalLoggers: TerminalLogger
 using Logging: Logging, @logmsg
 using UUIDs: UUID, uuid4
 
-MCMCProgress.is_loaded(::ProgressLoggingBackend) = true
+MCMCProgress.requisite_packages_loaded(::ProgressLoggingBackend) = true
 
 mutable struct LoggedPhase
     const id::UUID

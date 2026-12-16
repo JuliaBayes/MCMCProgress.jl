@@ -11,7 +11,7 @@ It provides a backend-agnostic interface which sampling packages can use to regi
 
 You can pick between the backends listed above with the `backend` keyword.
 
-  - If you omit `backend`, or set `backend=()`, `progress` only runs the sampler: there is no display. The sampler can still report progress.
+  - If you omit `backend`, or set `backend=()`, `progress` doesn't display anything.
   - Use a tuple to display progress in several ways at once. For example, `backend=(PlainTextBackend(), ProgressLoggingBackend())` prints plain text and sends progress logs.
 
 For `TermBackend()`, you need to load `Term` first.

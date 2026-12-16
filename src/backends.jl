@@ -88,12 +88,15 @@ inside [`setup`](@ref).
 backend_package(::AbstractBackend) = nothing
 
 """
-    is_loaded(backend) -> Bool
+    requisite_packages_loaded(backend) -> Bool
 
-Returns `true` if the extension for `backend` is loaded or if `backend`
-doesn't require an extension.
+Returns `true` if either
+
+- `backend` doesn't require an extension; or
+- the extension for `backend` has been loaded. In this case the extension should extend
+  this function to return `true` for the backend of interest.
 """
-is_loaded(backend::AbstractBackend) = backend_package(backend) === nothing
+requisite_packages_loaded(backend::AbstractBackend) = backend_package(backend) === nothing
 
 """
     PlainTextBackend(io::IO=stdout; now=time_ns)
@@ -116,18 +119,15 @@ PlainTextBackend(io::IO=stdout; now=time_ns) = PlainTextBackend{typeof(now)}(io,
 """
     resolve_backend(backend) -> BackendTuple
 
-Return the `backend` or `backends` as a tuple.
+Verify that the required packages for `backend` are loaded and then return
+`backend` as a tuple.
 """
 resolve_backend(backend::AbstractBackend) = resolve_backend((backend,))
 function resolve_backend(backends::BackendTuple)
     for backend in backends
-        is_loaded(backend) && continue
+        requisite_packages_loaded(backend) && continue
         pkg = backend_package(backend)
-        throw(
-            ArgumentError(
-                "extension for $(typeof(backend)) missing; load it with `using $pkg`",
-            ),
-        )
+        throw(ArgumentError("$(typeof(backend)) requires `using $pkg`"))
     end
     return backends
 end
