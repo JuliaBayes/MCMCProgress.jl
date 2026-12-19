@@ -88,32 +88,21 @@ inside [`setup`](@ref).
 backend_package(::AbstractBackend) = nothing
 
 """
-    is_loaded(backend) -> Bool
+    requisite_packages_loaded(backend) -> Bool
 
-Returns `true` if the extension for `backend` is loaded or if `backend`
-doesn't require an extension.
+Returns `true` if either
+
+- `backend` doesn't require an extension; or
+- the extension for `backend` has been loaded. In this case the extension should extend
+  this function to return `true` for the backend of interest.
 """
-is_loaded(backend::AbstractBackend) = backend_package(backend) === nothing
-
-function _check_backend_loaded(backend::AbstractBackend)
-    is_loaded(backend) && return nothing
-    pkg = backend_package(backend)
-    throw(
-        ArgumentError(
-            "extension for $(typeof(backend)) missing; load it with `using $pkg`",
-        ),
-    )
-end
-
-_check_backend_loaded(backends::BackendTuple) =
-    (foreach(_check_backend_loaded, backends); backends)
+requisite_packages_loaded(backend::AbstractBackend) = backend_package(backend) === nothing
 
 """
     PlainTextBackend(io::IO=stdout; now=time_ns)
 
-This backend writes plain text progress bars to `io`. It is what
-`resolve_backend` returns when no other backend is selected, and needs
-no package extension.
+This backend writes plain text progress bars to `io`, and doesn't need a package
+extension.
 
 `now` times a phase that is still open: called with no arguments, it must
 return a `UInt64` count of nanoseconds, as `time_ns` does. It is not called for
@@ -127,31 +116,21 @@ struct PlainTextBackend{F} <: AbstractBackend
 end
 PlainTextBackend(io::IO=stdout; now=time_ns) = PlainTextBackend{typeof(now)}(io, now)
 
-const _DEFAULT_BACKEND = Ref{Union{Nothing,AbstractBackend,BackendTuple}}(nothing)
-default_backend() = something(_DEFAULT_BACKEND[], PlainTextBackend())
-
-"""
-    set_backend!(backend)
-
-Set the process-wide default backend: what `resolve_backend` returns
-for a run started without an explicit `backend` argument. Can be called from
-`startup.jl`. Throws if `backend` needs a package extension that is not loaded.
-"""
-function set_backend!(backend::Union{AbstractBackend,BackendTuple})
-    _check_backend_loaded(backend)
-    _DEFAULT_BACKEND[] = backend
-    return backend
-end
-
 """
     resolve_backend(backend) -> BackendTuple
 
-Return the backends used by a run, as a tuple. Backends can be passed explicitly or
-via `set_backend!`. A single backend is wrapped in a one-element tuple. If `()` is
-passed, progress recording is skipped.
+Verify that the required packages for `backend` are loaded and then return
+`backend` as a tuple.
 """
 resolve_backend(backend::AbstractBackend) = resolve_backend((backend,))
-resolve_backend(backends::BackendTuple) = _check_backend_loaded(backends)
+function resolve_backend(backends::BackendTuple)
+    for backend in backends
+        requisite_packages_loaded(backend) && continue
+        pkg = backend_package(backend)
+        throw(ArgumentError("$(typeof(backend)) requires `using $pkg`"))
+    end
+    return backends
+end
 
 # Keep custom backends' tuple-valued handles separate from composed handles.
 struct BackendHandles{T<:Tuple}

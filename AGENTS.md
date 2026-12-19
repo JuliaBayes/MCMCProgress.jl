@@ -29,7 +29,7 @@ Run the gallery with `julia --project=examples examples/gallery.jl --help`.
 ```
 using MCMCProgress
 
-progress(; label="Sampling mymodel", nchains=2) do run
+progress(; label="Sampling mymodel", nchains=2, backend=PlainTextBackend()) do run
     @sync for j in 1:2
         Threads.@spawn begin
             c = chain_at(run, j)
@@ -45,7 +45,8 @@ end
 
   - `Determinate(total)`, `Counting()` and `Binary()` are the phase kinds.
   - `advance!` sets an absolute position and takes no lock.
-  - `progress` closes any phase left open and gives every chain an outcome, however the body ends.
+  - With a backend, `progress` closes any phase left open and gives every chain an outcome, however the body ends.
+  - With `backend=()`, the default, `progress` only returns `f(run)`.
 
 # Writing a backend
 

@@ -1,3 +1,10 @@
+# 0.3.0
+
+## Breaking changes
+
+MCMCProgress no longer comes with a default display, so omitting `backend` is now the same as passing `backend=()`.
+With that, `MCMCProgress.set_backend!` has been removed; picking and setting default backends is up to packages that use MCMCProgress.
+
 # 0.2.2
 
 Progress bars emitted by `ProgressLoggingBackend` will now be displayed in the terminal.

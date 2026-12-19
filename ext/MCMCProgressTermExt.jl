@@ -18,7 +18,7 @@ using Term.Progress:
     PercentageColumn,
     ETAColumn
 
-MCMCProgress.is_loaded(::TermBackend) = true
+MCMCProgress.requisite_packages_loaded(::TermBackend) = true
 
 """
     _DEFAULT_COLUMNS
